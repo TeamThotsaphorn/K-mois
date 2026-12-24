@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ฝึกคำนวณ Clustering</title>
+<meta name="claude:search" content="Interactive Thai-language practice for clustering by hand: K-Means, K-Medoids and K-Modes. The student fills in distances, groups, totals and new cluster centres one box at a time, and each answer is checked at once with step-by-step calculator hints. Includes random new problems, a live plot and a short data mining theory quiz. Pink answer-sheet look with a pocket-calculator hint panel.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17141a);--ink:light-dark(#1d1a20,#f3eef2);--dim:light-dark(#645c66,#b9adb8);--pink:light-dark(#f8c8d2,#4a2231);--soft:light-dark(#fdeef1,#251a22);--line:light-dark(#e3c3ca,#51404b);--a:light-dark(#1c55c4,#8db4ff);--b:light-dark(#c4391d,#ff9a80);--ok:light-dark(#0c6b45,#6fdcab);--box:light-dark(#fff,#1f1a22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Thai","Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.band{padding-inline:max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3,p{margin:0}button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1.5px solid var(--ink);background:none;padding:6px 14px}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+[hidden]{display:none!important}
+.A{color:var(--a)}.B{color:var(--b)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--pink);padding-block:26px 0}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.15;font-weight:700}
+header p{max-width:62ch;margin-top:8px}
+nav{display:flex;gap:4px;margin-top:20px;flex-wrap:wrap}
+nav button{border:0;border-radius:10px 10px 0 0;font-weight:600;padding:8px 16px}
+@media(max-width:480px){nav button{padding:8px 10px;font-size:15px}nav{gap:0}}
+nav button[aria-selected=true]{background:var(--bg)}
+</style>
+<header class="band"><div class="in">
+<h1>ฝึกคำนวณ Clustering</h1>
+<p>กดเครื่องคิดเลขแล้วใส่คำตอบทีละช่อง ระบบตรวจให้ทันที ติดตรงไหนกด “ใบ้” ได้ 3 ระดับ</p>
+<nav role="tablist" id="tabs">
+<button role="tab" data-t="means">K-Means</button><button role="tab" data-t="medoids">K-Medoids</button><button role="tab" data-t="modes">K-Modes</button><button role="tab" data-t="quiz">ทฤษฎี</button></nav>
+</div></header>
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:16px}
+.bar .new{background:var(--ink);color:var(--bg);font-weight:600}
+.seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.score{margin-left:auto;font-weight:500}
+.work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:28px;align-items:start;padding-bottom:64px}
+aside{position:sticky;top:12px}
+.reps{background:var(--soft);border-radius:12px;padding:10px 14px}
+.reps b{font-size:18px}.reps div{overflow-wrap:anywhere}
+.plot{width:100%;display:block;margin-top:12px}
+.plot text{font:500 13px "IBM Plex Sans Thai",sans-serif;fill:var(--ink)}
+.board{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+.board td,.board th{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);font-weight:400}.board th{color:var(--dim)}
+.board tr.f td{background:var(--soft)}
+@media(max-width:860px){.work{grid-template-columns:minmax(0,1fr);gap:14px}aside{position:static;display:contents}.reps{position:sticky;top:0;z-index:3;border-radius:0 0 12px 12px}.plot{max-width:440px;margin-inline:auto}.score{margin-left:0;width:100%}}
+</style>
+<main class="band"><div class="in">
+<div class="bar" id="bar">
+<button class="new" id="new">สุ่มโจทย์ใหม่</button>
+<span class="seg" id="lv"><button data-v="short">สั้น 2 รอบ</button><button data-v="long">มีจุดย้ายกลุ่ม 3 รอบ</button></span>
+<span class="seg" id="med"><button data-v="a">ใกล้ค่าเฉลี่ยสุด</button><button data-v="b">ผลรวมระยะต่ำสุด</button></span>
+<span class="score" id="score" aria-live="polite"></span></div>
+<style>
+.step{border-top:2px solid var(--ink);padding-block:16px 26px}
+.step h2{font-size:21px;line-height:1.35}.step h2 small{font-size:14px;font-weight:500;color:var(--dim);display:block}
+.step>p,.step>div.note{margin-top:4px;max-width:68ch}
+.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row .lab{flex:1 1 84px;font-weight:600}.row .lab small{display:block;font-weight:400;font-size:14px;color:var(--dim)}
+.fld{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fld>span{font-size:14px}
+.fld input{width:78px;min-height:44px;font-size:17px;padding:4px 8px;border:1.5px solid var(--ink);border-radius:8px;background:var(--box);font-variant-numeric:tabular-nums}
+.fld input.ok{border-color:var(--ok);color:var(--ok);font-weight:600;background:none}
+.fld input.no{border:2.5px solid var(--b)}
+.pick{display:flex;flex-wrap:wrap;gap:4px}.pick button{min-width:46px;padding:4px 10px}
+.pick button:disabled{opacity:.35;cursor:default}.pick button.ok{opacity:1;background:var(--ok);border-color:var(--ok);color:var(--bg);font-weight:600}
+.hb{border-color:var(--line);font-size:14px;padding:4px 10px}
+.msg{flex-basis:100%;font-size:15px}.msg:empty{display:none}.msg.no{color:var(--b);font-weight:500}.msg.ok{color:var(--ok)}
+.calc{flex-basis:100%;background:#2b2d33;color:#f4f4f2;border-radius:12px;padding:12px 14px;max-width:520px;font-size:15px}
+.lcd{background:#c9d3bd;color:#15190f;border-radius:5px;padding:8px 12px;margin-bottom:8px;font-size:19px;font-weight:500;overflow-wrap:anywhere;min-height:44px;box-shadow:inset 0 2px 5px #0005}
+.fill{margin-top:14px;font-size:14px;border-color:var(--line)}
+.end{background:var(--pink);border-radius:14px;padding:18px 20px;margin-top:8px}
+.end table{border-collapse:collapse;width:100%;margin-top:10px;font-size:15px}.end td,.end th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.end button{margin-top:14px;background:var(--ink);color:var(--bg)}
+.mem{margin-top:6px;font-size:15px}
+</style>
+<div id="boards"></div>
+<style>
+.q{border-top:2px solid var(--ink);padding-block:16px 22px;max-width:760px}.q h3{font-size:18px}
+.q .o{display:grid;gap:8px;margin-top:10px}.q .o button{text-align:left}
+.q .o button.ok{background:var(--ok);border-color:var(--ok);color:var(--bg)}.q .o button.no{border-color:var(--b);color:var(--b);text-decoration:line-through}
+.q p{margin-top:10px}
+</style>
+<section id="quiz" hidden style="padding-bottom:64px"></section>
+</div></main>
+<script>
+{
+const $=s=>document.querySelector(s),KEY='dm-fuek-1',NM='ABCDEFGH'.split('');
+const FE=[['ชาย','หญิง'],['ต่ำกว่า ป.ตรี','ป.ตรี','ป.โท'],['คุม','ไม่คุม'],['สูง','ต่ำ','ไม่เลย']],FN=['เพศ','การศึกษา','คุมอาหาร','ออกกำลัง'];
+const sum=a=>a.reduce((x,y)=>x+y,0),r1=x=>Math.floor(x*10+.5+1e-9)/10,f2=x=>(Math.round(x*100+1e-7)/100).toFixed(2),nz=x=>String(+x.toFixed(2));
+const euc=(a,b)=>Math.sqrt(sum(a.map((x,i)=>(x-b[i])**2))),ham=(a,b)=>sum(a.map((x,i)=>x===b[i]?0:1));
+const mean=m=>m[0].map((_,c)=>sum(m.map(p=>p[c]))/m.length);
+const cnt=(m,c)=>{const o={};m.forEach(p=>o[p[c]]=(o[p[c]]||0)+1);return Object.entries(o).sort((x,y)=>y[1]-x[1])};
+const L=mode=>mode==='means'?'C':'M',vec=(mode,v)=>'('+v.map(x=>typeof x==='number'?nz(x):x).join(', ')+')';
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+/* แก้โจทย์หนึ่งรอบ คืน null ถ้าโจทย์กำกวม */
+function solve(mode,pts,reps,med){
+ const D=pts.map(p=>reps.map(c=>mode==='modes'?ham(p,c):euc(p,c)));
+ if(mode!=='modes'&&D.some(d=>Math.abs(d[0]-d[1])<.12))return null;
+ if(mode==='modes'&&D.filter(d=>d[0]===d[1]).length>1)return null;
+ const g=D.map(d=>d[0]<=d[1]?0:1),M=[0,1].map(j=>pts.map((_,i)=>i).filter(i=>g[i]===j));
+ if(M.some(m=>!m.length))return null;
+ const o={D,g,M};
+ if(mode==='means'){o.ex=M.map(m=>mean(m.map(i=>pts[i])));o.next=o.ex.map(v=>v.map(r1))}
+ else if(mode==='modes'){
+  o.next=M.map((m,j)=>[0,1,2,3].map(c=>{const k=cnt(m.map(i=>pts[i]),c),top=k.filter(x=>x[1]===k[0][1]).map(x=>x[0]);return top.length===1?top[0]:top.includes(reps[j][c])?reps[j][c]:null}));
+  if(o.next.flat().includes(null))return null}
+ else{
+  o.ex=M.map(m=>mean(m.map(i=>pts[i])));
+  o.cost=pts.map((p,i)=>med==='a'?euc(p,o.ex[g[i]]):sum(M[g[i]].map(k=>euc(p,pts[k]))));
+  o.pick=M.map(m=>{const s=[...m].sort((x,y)=>o.cost[x]-o.cost[y]);return m.length>1&&o.cost[s[1]]-o.cost[s[0]]<.12?-1:s[0]});
+  if(o.pick.includes(-1))return null;
+  o.next=o.pick.map(i=>pts[i])}
+ return o}
+const R=n=>Math.floor(Math.random()*n);
+function make(mode,lv,med){
+ const want=lv==='long'?3:2,n=mode==='means'?5:want===2?6:mode==='medoids'?7:8;
+ for(let t=0;t<200000;t++){
+  const pts=NM.slice(0,n).map((_,i)=>mode==='means'?[1+R(9),1+R(9)]:mode==='medoids'?[20+R(31),R(2),15+R(31)]:FE.map(f=>f[R(f.length)]));
+  if(new Set(pts.map(String)).size<n)continue;
+  const s=[R(n),R(n)];if(s[0]===s[1])continue;
+  let reps=s.map(i=>pts[i]),k=0,ok=0,prev=null,moved=0;
+  while(k<4){k++;const o=solve(mode,pts,reps,med);if(!o)break;if(k===1&&Math.min(...o.M.map(m=>m.length))<2)break;
+   if(prev&&!same(prev,o.g))moved=1;prev=o.g;if(same(o.next,reps)){ok=1;break}reps=o.next}
+  if(ok&&k===want&&(want===2||moved))return{pts,start:s,med}}
+ return make(mode,'short',med)}
+
+/* สถานะ */
+let S;const B={};
+const hot=window.claude?.hot;
+function load(d){let s=d&&d.means?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}S=s&&s.means?s:{tab:'means',lv:'short',med:'a',means:{},medoids:{},modes:{},quiz:{}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}try{hot?.snapshot(()=>S)}catch{}}
+
+/* ชิ้นส่วน */
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+function step(b,o){
+ const s=el('section','step',`<h2><small>รอบ ${b.r}</small>${o.title}</h2>${o.note?`<div class="note">${o.note}</div>`:''}`);b.main.append(s);
+ const all=[];
+ o.rows.forEach((w,ri)=>{
+  const row=el('div','row',`<div class="lab">${w.lab}${w.sub?`<small>${w.sub}</small>`:''}</div>`),msg=el('div','msg'),calc=el('div','calc');calc.hidden=true;let lvl=0,hf=null;msg.setAttribute('aria-live','polite');
+  const fs=w.f.map((f,i)=>{f.id=`${b.mode}-${b.r}-${o.k}-${ri}-${i}`;f.msg=msg;f.row=row;f.w=w;b.f[f.id]=f;all.push(f);
+   const x=el('div','fld',`<span class="${f.c||''}">${f.t||''}</span>`);
+   if(f.opt){f.el=el('div','pick');f.opt.forEach(v=>{const q=el('button','',v);q.onclick=()=>{check(b,f,v);save()};f.el.append(q)});x.append(f.el)}
+   else{f.el=el('input');f.el.id=f.id;f.el.inputMode='decimal';f.el.autocomplete='off';f.el.setAttribute('aria-label',(w.lab+' '+(f.t||'')).replace(/<[^>]*>/g,''));
+    f.el.onchange=()=>{check(b,f,f.el.value);save()};
+    f.el.onfocus=()=>{b.focus={i:w.i,j:f.j};draw(b)};
+    f.el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();f.el.blur();const n=f.done?[...b.main.querySelectorAll('input:not([readonly])')][0]:f.el;n?.focus()}};x.append(f.el)}
+   row.append(x);return f});
+  w.fs=fs;
+  const hb=el('button','hb','ใบ้');hb.onclick=()=>{const f=fs.find(f=>!f.done);if(!f){calc.hidden=!calc.hidden;return}if(f!==hf){hf=f;lvl=0}const H=f.hint,h=H[Math.min(lvl,H.length-1)];lvl++;
+   calc.hidden=false;calc.innerHTML=`<div class="lcd">${h[0]}</div>${f.t?`<b>${f.t}</b> `:''}${h[1]}`;hb.textContent=lvl<H.length?'ใบ้อีก':'ใบ้';b.focus={i:w.i,j:f.j};draw(b)};
+  row.append(hb,msg,calc);w.hb=hb;w.calc=calc;s.append(row)});
+ const fill=el('button','fill','เติมช่องที่เหลือในขั้นนี้ให้');fill.onclick=()=>{all.filter(f=>!f.done).forEach(f=>check(b,f,f.ans,1));save()};s.append(fill);
+ all.forEach(f=>f.stepDone=()=>{if(!all.every(f=>f.done)||s.fin)return;s.fin=1;fill.remove();o.done()});
+ gate(all);
+ if(o.ex){const w=o.rows[0];w.fs.forEach(f=>check(b,f,f.ans,2));w.calc.hidden=false;w.calc.innerHTML=o.ex}
+ if(!b.quiet&&b.r+o.k!=='1d')s.scrollIntoView({block:'nearest',behavior:'smooth'})}
+function gate(all){all.forEach(f=>{if(f.opt&&!f.done){const wait=f.w.fs.some(x=>!x.opt&&!x.done);[...f.el.children].forEach(q=>q.disabled=wait)}})}
+function check(b,f,raw,auto){
+ if(f.done)return;const v=f.opt?raw:parseFloat(String(raw).replace(',','.'));
+ if(!f.opt&&isNaN(v)){f.msg.textContent='';f.el.classList.remove('no');return}
+ if(auto!==2)b.st.log.push([f.id,raw,auto?1:0]);
+ const ok=f.ok(v);
+ if(!auto&&!f.tried){f.tried=1;b.tried++;if(ok)b.first++}
+ if(ok){f.done=1;
+  if(f.opt)[...f.el.children].forEach(q=>{q.disabled=true;if(q.textContent===String(f.ans))q.className='ok'});
+  else{f.el.value=f.show??f2(f.ans);f.el.readOnly=true;f.el.className='ok'}
+  f.msg.className='msg ok';f.msg.textContent=auto?'':(f.good||'');gate(f.w.fs);
+  if(f.on)f.on()}
+ else{if(!f.opt)f.el.className='no';f.msg.className='msg no';f.msg.textContent=f.why(v)}
+ score(b);draw(b);if(ok)f.stepDone()}
+function score(b){if(S.tab===b.mode)$('#score').textContent=b.tried?`ถูกตั้งแต่ครั้งแรก ${b.first} จาก ${b.tried} ช่อง`:''}
+
+/* โจทย์หนึ่งข้อ */
+function build(mode){
+ const st=S[mode];if(!st.p){st.p=make(mode,S.lv,S.med);st.log=[]}
+ $('#b-'+mode)?.remove();
+ const root=el('div','work');root.id='b-'+mode;
+ const as=el('aside'),main=el('div');root.append(as,main);$('#boards').append(root);
+ const b=B[mode]={mode,st,p:st.p,main,as,f:{},first:0,tried:0,hist:[],quiet:1};
+ round(b,1,b.p.start.map(i=>b.p.pts[i]));
+ [...st.log].forEach(([id,v,a])=>{const n=st.log.length,f=b.f[id];if(f&&!f.done){if(!f.opt)f.el.value=v;check(b,f,v,a)}st.log.length=n});
+ b.quiet=0;save();show()}
+function dHint(mode,p,c,d){
+ if(mode==='modes')return[[p.map((x,i)=>`${x} / ${c[i]}`).join('<br>'),'เทียบทีละบรรทัด ต่างกันนับ 1 เหมือนกันนับ 0'],[p.map((x,i)=>x===c[i]?0:1).join(' + '),'บวกทั้งหมด'],[String(d),'นี่คือระยะ Hamming']];
+ return[[`√(${p.map((x,i)=>`(${nz(x)}−${nz(c[i])})²`).join('+')})`,'พิมพ์ตามจอ มีวงเล็บทุกคู่ กด = แล้วกด S⇔D'],[`√(${p.map((x,i)=>nz((x-c[i])**2)).join(' + ')}) = √${nz(d*d)}`,'ยกกำลังสองทีละแกน บวกกัน แล้วค่อยถอดรูท'],[f2(d),'ใส่ค่านี้ลงช่อง แล้วลองกดเองให้ได้เท่ากัน']]}
+function dWhy(p,c,d,other){return v=>{const df=p.map((x,i)=>Math.abs(x-c[i]));
+ if(Math.abs(v-d*d)<.02)return'ลืมถอดรูท: ค่านี้คือผลบวกกำลังสอง กด √ อีกครั้ง';
+ if(Math.abs(v-sum(df))<.02)return'บวกผลต่างตรง ๆ: ต้องยกกำลังสองแต่ละแกนก่อนบวก';
+ if(other!=null&&Math.abs(v-other)<.011)return'ค่านี้เป็นระยะไปอีกกลุ่ม ลองสลับช่อง';
+ if(Math.abs(v-d)<.06)return'ใกล้แล้ว ใส่ทศนิยม 2 ตำแหน่ง';
+ return'ยังไม่ตรง เช็กวงเล็บ (จุด − ตัวแทน) ก่อนยกกำลังสอง'}}
+function round(b,r,reps){
+ const {mode,p}=b,l=L(mode),md=mode==='modes',o=solve(mode,p.pts,reps,p.med);b.r=r;b.reps=reps;b.o=o;b.g=p.pts.map(()=>null);b.focus=null;head(b);
+ const lab=i=>`${NM[i]}`,own=o.D.map((d,i)=>d[o.g[i]]);
+ step(b,{k:'d',title:md?'นับช่องที่ต่าง แล้วเลือกกลุ่ม':'หาระยะ แล้วเลือกกลุ่ม',
+  note:(md?'ช่องที่ต่างกันนับ 1 เหมือนกันนับ 0 ถ้าระยะเท่ากัน หน้านี้ให้เข้า M1':'ตอบทศนิยม 2 ตำแหน่ง')+(r===1?' ข้อแรกทำให้ดูเป็นตัวอย่าง':` ใช้ตัวแทนใหม่ ${l}1 ${vec(mode,reps[0])} และ ${l}2 ${vec(mode,reps[1])}`),
+  rows:p.pts.map((v,i)=>({i,lab:lab(i),sub:vec(mode,v),f:[...reps.map((c,j)=>({t:`ถึง ${l}${j+1}`,c:'AB'[j],j,ans:o.D[i][j],show:md?String(o.D[i][j]):undefined,
+    ok:x=>Math.abs(x-o.D[i][j])<(md?.01:.0101),hint:dHint(mode,v,c,o.D[i][j]),
+    why:md?x=>x===4-o.D[i][j]?'นี่คือจำนวนช่องที่เหมือน ระยะต้องนับช่องที่ต่าง':'ลองเทียบทีละช่องอีกครั้ง':dWhy(v,c,o.D[i][j],o.D[i][1-j])})),
+   {t:'เข้า',opt:[l+1,l+2],ans:l+(o.g[i]+1),ok:x=>x===l+(o.g[i]+1),why:()=>o.D[i][0]===o.D[i][1]?'ระยะเท่ากัน ตามกติกาหน้านี้ให้เข้า M1':'เลือกกลุ่มที่ระยะน้อยกว่า',hint:[[`${md?o.D[i][0]:f2(o.D[i][0])} กับ ${md?o.D[i][1]:f2(o.D[i][1])}`,o.D[i][0]===o.D[i][1]?'เท่ากัน ให้ใช้กติกาที่ตั้งไว้':'ค่าน้อยกว่าคือใกล้กว่า'],[l+(o.g[i]+1),'เข้ากลุ่มนี้']],on:()=>{b.g[i]=o.g[i]}}]})),
+  ex:r===1?`<div class="lcd">${md?p.pts[0].map((x,c)=>x===reps[0][c]?0:1).join(' + ')+' = '+o.D[0][0]:dHint(mode,p.pts[0],reps[0],o.D[0][0])[0][0]+' = '+f2(o.D[0][0])}</div>ทำแบบเดียวกันกับ ${l}2 ได้ ${md?o.D[0][1]:f2(o.D[0][1])} ${o.D[0][0]===o.D[0][1]?'ระยะเท่ากัน':'แล้วเลือกค่าที่น้อยกว่า'} จึงเข้า ${l}${o.g[0]+1}`:'',
+  done:()=>{b.focus=null;total(b,o,own)}})}
+const memTxt=(b,o)=>o.M.map((m,j)=>`<div class="mem"><b class="${'AB'[j]}">${L(b.mode)}${j+1}</b> ${m.map(i=>`${NM[i]} ${vec(b.mode,b.p.pts[i])}`).join(' · ')}</div>`).join('');
+function total(b,o,own){
+ const md=b.mode==='modes',l=L(b.mode),val=i=>md?4-own[i]:own[i],G=o.M.map(m=>sum(m.map(val))),T=sum(G);b.T=T;
+ const F=(ans,parts,bad)=>({ans,show:md?String(ans):undefined,ok:x=>Math.abs(x-ans)<(md?.01:.045),hint:[[parts.join(' + '),md?'ความเหมือนของแต่ละตัว = 4 − ระยะ แล้วบวกกัน':'บวกเฉพาะระยะไปกลุ่มที่ตัวเองอยู่'],[md?String(ans):f2(ans),'ผลรวม']],why:bad});
+ const sf=x=>md?String(x):f2(x);
+ step(b,{k:'t',title:'รวม Total similarity',note:md?'ความเหมือน = 4 − ระยะ ค่ารวมยิ่งสูงยิ่งดี':'บวกระยะของแต่ละตัวถึงกลุ่มของตัวเอง ค่ารวมยิ่งต่ำยิ่งดี',
+  rows:[...o.M.map((m,j)=>({lab:`กลุ่ม ${l}${j+1}`,sub:'สมาชิก '+m.map(i=>NM[i]).join(', '),f:[F(G[j],m.map(i=>sf(val(i))),x=>md&&x===sum(m.map(i=>own[i]))?'นี่คือผลรวมระยะ ให้ใช้ 4 − ระยะ ของแต่ละตัวก่อน':'บวกเฉพาะสมาชิกของกลุ่มนี้ ใช้ระยะถึงกลุ่มนี้')]})),
+   {lab:'รวมทุกกลุ่ม',f:[F(T,G.map(sf),()=>'เอาผลรวมสองกลุ่มมาบวกกัน')]}],
+  done:()=>({means:upMeans,medoids:b.p.med==='a'?upMedA:upMedB,modes:upModes})[b.mode](b,o)})}
+function meanRows(b,o,cols,one){const n=b.p.pts.length;
+ return o.M.map((m,j)=>({lab:`ค่าเฉลี่ย ${L(b.mode)}${j+1}`,sub:`สมาชิก ${m.length} ตัว`,f:cols.map((t,c)=>{const xs=m.map(i=>b.p.pts[i][c]),s=sum(xs),e=s/m.length,a=one?r1(e):e;
+  return{t,ans:a,show:one?a.toFixed(1):f2(a),ok:x=>Math.abs(x-a)<.0101||Math.abs(x-e)<.0101,good:one?'ปัดเป็นทศนิยม 1 ตำแหน่งให้แล้ว':'',
+   hint:[[`(${xs.join('+')}) ÷ ${m.length}`,'บวกค่าคอลัมน์นี้ของสมาชิก แล้วหารด้วยจำนวนสมาชิก'],[`${s} ÷ ${m.length} = ${f2(e)}`,one?'ปัดเหลือ 1 ตำแหน่ง':'ใช้ 2 ตำแหน่ง']],
+   why:x=>Math.abs(x-s)<.01&&m.length>1?`ได้ผลรวมแล้ว เหลือหารด้วย ${m.length}`:Math.abs(x-s/n)<.02?`หารด้วยสมาชิกของกลุ่ม (${m.length}) ไม่ใช่ข้อมูลทั้งหมด (${n})`:'บวกเฉพาะสมาชิกของกลุ่มนี้ แล้วหารด้วยจำนวนสมาชิก'}})}))}
+function upMeans(b,o){step(b,{k:'u',title:'หา Centroid ใหม่',note:'เฉลี่ยทีละแกน ปัดเป็นทศนิยม 1 ตำแหน่งแบบในสไลด์'+memTxt(b,o),rows:meanRows(b,o,['x₁','x₂'],1),done:()=>stop(b,o)})}
+function pickRows(b,o){return o.M.map((m,j)=>({lab:`Medoid ใหม่ของ M${j+1}`,f:[{opt:m.map(i=>NM[i]),ans:NM[o.pick[j]],ok:x=>x===NM[o.pick[j]],why:()=>'เลือกตัวที่ค่าในขั้นก่อนหน้าต่ำสุด',hint:[[m.map(i=>`${NM[i]} ${f2(o.cost[i])}`).join('<br>'),'หาค่าต่ำสุด'],[NM[o.pick[j]],'ตัวนี้ต่ำสุด']]}]}))}
+function costStep(b,o){const a=b.p.med==='a',P=b.p.pts;
+ step(b,{k:'c',title:a?'หาระยะจากสมาชิกถึงค่าเฉลี่ยกลุ่ม':'ลองให้แต่ละตัวเป็น Medoid',note:(a?'ใช้ค่าเฉลี่ยของกลุ่มตัวเองที่เพิ่งหาได้':'รวมระยะจากตัวนั้นไปหาสมาชิกคนอื่นในกลุ่มเดียวกัน')+memTxt(b,o),
+  rows:o.M.flatMap((m,j)=>m.map(i=>{const ot=m.filter(k=>k!==i),e=o.ex[j].map(x=>+f2(x));
+   return{i,lab:NM[i],sub:`กลุ่ม M${j+1} ${vec(b.mode,P[i])}`,f:[{ans:o.cost[i],ok:x=>Math.abs(x-o.cost[i])<(a?.025:.045),
+    hint:a?dHint(b.mode,P[i],e,o.cost[i]):[[ot.map(k=>`${NM[i]}→${NM[k]} √(${P[i].map((x,c)=>`(${x}−${P[k][c]})²`).join('+')})`).join('<br>')||'0','หาระยะทีละคู่'],[ot.map(k=>f2(euc(P[i],P[k]))).join(' + ')||'0','บวกทุกคู่'],[f2(o.cost[i]),'ผลรวม']],
+    why:a?dWhy(P[i],o.ex[j],o.cost[i]):()=>`บวกระยะถึง ${ot.map(k=>NM[k]).join(', ')||'ตัวเอง (0)'} ให้ครบ`}]}})),
+  done:()=>step(b,{k:'p',title:'เลือก Medoid ใหม่',note:'ตัวที่ค่าต่ำสุดของแต่ละกลุ่มเป็น Medoid ใหม่',rows:pickRows(b,o),done:()=>stop(b,o)})})}
+function upMedA(b,o){step(b,{k:'u',title:'หาค่าเฉลี่ยของแต่ละกลุ่ม',note:'ใช้หาว่าสมาชิกตัวไหนอยู่กลางกลุ่มที่สุด'+memTxt(b,o),rows:meanRows(b,o,['Age','Gender','Income'],0),done:()=>costStep(b,o)})}
+function upMedB(b,o){costStep(b,o)}
+function upModes(b,o){step(b,{k:'u',title:'หา Mode ใหม่',note:'นับทีละคอลัมน์ เลือกค่าที่พบบ่อยสุดในกลุ่ม ถ้านับได้เท่ากันให้คงค่าเดิมของตัวแทน'+memTxt(b,o),
+ rows:o.M.flatMap((m,j)=>FN.map((t,c)=>{const k=cnt(m.map(i=>b.p.pts[i]),c);return{lab:`M${j+1} ${t}`,f:[{opt:FE[c],ans:o.next[j][c],ok:x=>x===o.next[j][c],why:()=>k[1]&&k[1][1]===k[0][1]?`นับได้เสมอกัน ให้คงค่าเดิมคือ ${b.reps[j][c]}`:'นับเฉพาะสมาชิกของกลุ่มนี้อีกครั้ง',hint:[[m.map(i=>b.p.pts[i][c]).join(', '),'ค่าของสมาชิกทุกตัวในคอลัมน์นี้'],[k.map(x=>x.join(' ')).join(', '),'เลือกค่าที่นับได้มากสุด']]}]}})),done:()=>stop(b,o)})}
+function stop(b,o){
+ const l=L(b.mode),fin=same(o.next,b.reps),w=['หยุด','ทำรอบต่อไป'],a=w[fin?0:1];b.hist.push([b.reps,o.M,b.T]);
+ const cmp=[0,1].map(j=>`<div class="mem"><b class="${'AB'[j]}">${l}${j+1}</b> เดิม ${vec(b.mode,b.reps[j])} → ใหม่ ${vec(b.mode,o.next[j])}</div>`).join('');
+ step(b,{k:'s',title:'หยุดได้หรือยัง',note:cmp,rows:[{lab:'ตัดสินใจ',f:[{opt:w,ans:a,ok:x=>x===a,why:()=>fin?'ตัวแทนใหม่เท่าเดิมทุกตัว ทำต่อก็ได้ผลเดิม':'ตัวแทนยังเปลี่ยนอยู่ ต้องคำนวณอีกรอบ',hint:[['ใหม่ = เดิม ?','ถ้าเท่ากันทุกตัวให้หยุด ถ้าไม่เท่าให้ทำต่อ']]}]}],
+  done:()=>{if(!fin)return round(b,b.r+1,o.next);
+   const e=el('section','end',`<h2>ลู่เข้าแล้วในรอบ ${b.r}</h2><p>กลุ่มสุดท้าย: ${o.M.map((m,j)=>`<b class="${'AB'[j]}">${l}${j+1}</b> ${m.map(i=>NM[i]).join(', ')}`).join(' และ ')}</p><table><tr><th>รอบ<th>ตัวแทน<th>Total</tr>${b.hist.map((h,i)=>`<tr><td>${i+1}<td>${h[0].map(v=>vec(b.mode,v)).join('<br>')}<td>${b.mode==='modes'?h[2]:f2(h[2])}</tr>`).join('')}</table>`),q=el('button','','ทำข้อใหม่');q.onclick=renew;e.append(q);b.main.append(e);if(!b.quiet)e.scrollIntoView({block:'nearest',behavior:'smooth'})}})}
+
+/* ภาพด้านข้าง */
+function head(b){const l=L(b.mode);
+ b.as.innerHTML=`<div class="reps">ตัวแทนรอบ ${b.r}${b.reps.map((v,j)=>`<div><b class="${'AB'[j]}">${l}${j+1}</b> ${vec(b.mode,v)}</div>`).join('')}</div>`+(b.mode==='modes'?'<table class="board"></table>':'<svg class="plot" viewBox="0 0 400 380" role="img" aria-label="กราฟตำแหน่งข้อมูลและตัวแทนกลุ่ม"></svg>');draw(b)}
+function draw(b){
+ const P=b.p.pts,f=b.focus,col=i=>b.g[i]==null?'var(--dim)':['var(--a)','var(--b)'][b.g[i]];
+ if(b.mode==='modes'){b.as.querySelector('table').innerHTML='<tr><th><th>'+FN.join('<th>')+'</tr>'+P.map((p,i)=>`<tr class="${f&&f.i===i?'f':''}"><td style="color:${col(i)};font-weight:700">${NM[i]}<td>${p.join('<td>')}</tr>`).join('');return}
+ const me=b.mode==='means',xi=0,yi=me?1:2,R0=me?[[0,10],[0,10]]:[[15,55],[10,50]],st=me?2:10,X=v=>40+(v-R0[0][0])/(R0[0][1]-R0[0][0])*345,Y=v=>345-(v-R0[1][0])/(R0[1][1]-R0[1][0])*330;let s='';
+ for(let k=0;k<=(me?5:4);k++){const x=(me?0:15)+k*st,y=(me?0:10)+k*st;s+=`<path d="M${X(x)} 15V345M40 ${Y(y)}H385" stroke="var(--line)"/><text x="${X(x)}" y="362" text-anchor="middle">${x}</text><text x="32" y="${Y(y)+4}" text-anchor="end">${y}</text>`}
+ s+=`<text x="385" y="378" text-anchor="end">${me?'x₁':'Age (Gender ไม่แสดงในกราฟ)'}</text><text x="46" y="12">${me?'x₂':'Income'}</text>`;
+ if(f&&f.i!=null){const p=P[f.i];b.reps.forEach((c,j)=>{if(f.j!=null&&f.j!==j)return;const C=['var(--a)','var(--b)'][j],[x,y,u,v]=[X(p[xi]),Y(p[yi]),X(c[xi]),Y(c[yi])];
+  if(me&&f.j!=null)s+=`<path d="M${x} ${y}H${u}V${v}" fill="none" stroke="${C}" stroke-dasharray="4 4"/>`;s+=`<path d="M${x} ${y}L${u} ${v}" stroke="${C}" stroke-width="2.5"/>`})}
+ b.reps.forEach((c,j)=>{const C=['var(--a)','var(--b)'][j],x=X(c[xi]),y=Y(c[yi]);s+=`<rect x="${x-12}" y="${y-12}" width="24" height="24" fill="none" stroke="${C}" stroke-width="3" transform="rotate(45 ${x} ${y})"/><text x="${x-16}" y="${y+24}" text-anchor="end" style="fill:${C};font-weight:700">${L(b.mode)}${j+1}</text>`});
+ P.forEach((p,i)=>{const x=X(p[xi]),y=Y(p[yi]);s+=`<circle cx="${x}" cy="${y}" r="7" fill="${col(i)}"/><text x="${x+13}" y="${y-9}" style="font-weight:700">${NM[i]}</text>`});
+ b.as.querySelector('svg').innerHTML=s}
+
+/* ทฤษฎี */
+const Q=[
+['ลำดับ CRISP-DM ข้อใดถูก',['Business → Data Understanding → Preparation → Modeling → Evaluation → Deployment','Data Understanding → Business → Modeling → Preparation → Evaluation → Deployment','Business → Preparation → Data Understanding → Modeling → Deployment → Evaluation'],0,'เริ่มที่เป้าหมายธุรกิจเสมอ และประเมินก่อนนำไปใช้'],
+['ข้อมูลไม่มี label และต้องการแบ่งลูกค้าเป็นกลุ่ม ควรใช้อะไร',['Classification','Clustering','Prediction'],1,'Clustering จัดกลุ่มตามความคล้ายโดยไม่ต้องมี label ส่วน Classification ต้องมีคลาสให้เรียนรู้ก่อน'],
+['“คนซื้อขนมปังมักซื้อนมด้วย” เป็นผลจากเทคนิคใด',['Association rule','Clustering','Classification'],0,'หาสิ่งที่เกิดร่วมกัน เทคนิคเช่น Apriori และ FP-Growth'],
+['ข้อใดเป็นเทคนิค Classification ทั้งหมด',['K-Means, DBSCAN','Decision Tree, KNN, Random Forest','Apriori, FP-Growth'],1,'K-Means และ DBSCAN เป็น Clustering ส่วน Apriori และ FP-Growth เป็น Association rule'],
+['ข้อมูลคือ เพศ การศึกษา และพฤติกรรม ควรใช้วิธีใด',['K-Means','K-Medoids แบบ Euclidean','K-Modes'],2,'ข้อมูลหมวดหมู่หาค่าเฉลี่ยไม่ได้ จึงใช้ Mode กับระยะ Hamming'],
+['ตัวแทนกลุ่มของวิธีใดต้องเป็นข้อมูลจริงในตารางเสมอ',['K-Means','K-Medoids','K-Modes'],1,'Centroid เป็นจุดเฉลี่ย ส่วน Mode ประกอบจากค่าที่พบบ่อยของแต่ละคอลัมน์ จึงอาจไม่ตรงกับแถวจริง'],
+['ระยะ Hamming ระหว่าง DATA กับ DSDA คือเท่าไร',['1','2','3'],1,'ตำแหน่งที่ 2 (A กับ S) และตำแหน่งที่ 3 (T กับ D) ต่างกัน'],
+['ถ้ามีข้อมูลหนึ่งตัวย้ายกลุ่มในรอบ 2 ต้องทำอย่างไร',['หยุดได้เลย','หาตัวแทนใหม่แล้วทำอีกรอบ','เพิ่มค่า K'],1,'สมาชิกเปลี่ยนแล้วค่าเฉลี่ยหรือตัวแทนอาจเปลี่ยน ต้องหาใหม่จนตัวแทนเท่าเดิม'],
+['K-Means ได้ Total จาก 12.27 เป็น 10.40 หมายความว่าอะไร',['ดีขึ้น สมาชิกอยู่ใกล้ตัวแทนมากขึ้น','แย่ลง ความเหมือนลดลง','ไม่มีความหมาย'],0,'K-Means รวมระยะทาง จึงยิ่งต่ำยิ่งดี ถ้าเป็น K-Modes แบบนับความเหมือนจะกลับกัน']];
+function quiz(){const z=$('#quiz');z.innerHTML='';Q.forEach((q,i)=>{const d=el('div','q',`<h3>${q[0]}</h3>`),o=el('div','o'),e=el('p');
+ const go=(k,init)=>{const x=o.children[k];if(k===q[2]){x.className='ok';[...o.children].forEach(y=>y.disabled=true);e.textContent=q[3]}else{x.className='no';x.disabled=true;e.textContent='ยังไม่ใช่ ลองอีกครั้ง'}if(!init){(S.quiz[i]??=[]).push(k);save()}};
+ q[1].forEach((t,k)=>{const x=el('button','',t);x.onclick=()=>go(k);o.append(x)});d.append(o,e);z.append(d);(S.quiz[i]||[]).forEach(k=>go(k,1))});
+ const r=el('button','','เริ่มทำใหม่');r.onclick=()=>{S.quiz={};save();quiz();scrollTo(0,0)};z.append(r)}
+
+function show(){const t=S.tab,q=t==='quiz';
+ document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===t));
+ $('#bar').hidden=q;$('#quiz').hidden=!q;$('#med').hidden=t!=='medoids';
+ ['lv','med'].forEach(k=>document.querySelectorAll('#'+k+' button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===S[k])));
+ for(const m of['means','medoids','modes']){const e=$('#b-'+m);if(e)e.hidden=m!==t}
+ if(!q)B[t]?score(B[t]):build(t)}
+function renew(){S[S.tab]={};build(S.tab);$('#bar').scrollIntoView({block:'start'})}
+function start(d){load(d);quiz();
+ $('#tabs').onclick=e=>{const t=e.target.dataset.t;if(t){S.tab=t;save();show()}};
+ $('#new').onclick=renew;
+ for(const k of['lv','med'])$('#'+k).onclick=e=>{const v=e.target.dataset.v;if(!v||S[k]===v)return;S[k]=v;renew()};
+ show()}
+window.T={make,solve,B,get S(){return S}};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
